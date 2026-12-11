@@ -9,11 +9,13 @@ Singleton {
     id: root
 
     property var bar: null                   // the bar PanelWindow (focus grabs include it)
-    property string popup: ""                // "" | volume | network | notifs | sysmon | calendar | weather | player | overview | share
+    property string popup: ""                // "" | volume | network | notifs | sysmon | calendar | weather | player | overview | share | power | quickshare
     property bool wsHovered: false           // pointer over the workspace pills (opens the overview)
     property string volumeTab: "output"      // output | input
     property string networkTab: "wifi"       // wifi | bluetooth
     property var looseIcons: ({})            // icon name → path, for unthemed files (see icon())
+
+    signal lockRequested()                   // power menu → LockScreen
 
     function toggle(name) {
         popup = popup === name ? "" : name

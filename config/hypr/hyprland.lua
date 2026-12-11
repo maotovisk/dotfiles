@@ -24,7 +24,7 @@ hl.monitor({
 })
 
 hl.monitor({
-  output = "DP-1",
+  output = "HDMI-A-1",
   mode = "1920x1080@144",
   position = "1920x0",
   scale = 1,
@@ -32,7 +32,7 @@ hl.monitor({
 })
 
 hl.workspace_rule({ workspace = "1", monitor = "DP-2" })
-hl.workspace_rule({ workspace = "2", monitor = "DP-1" })
+hl.workspace_rule({ workspace = "2", monitor = "HDMI-A-1" })
 
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
@@ -58,6 +58,11 @@ hl.config({
     ["col.active_border"] = "rgba(9a9b9ca8)",
     ["col.inactive_border"] = "rgba(585858a8)",
     resize_on_border = true,
+    -- TEMP (2026-11-05): tearing + a pending output reconfig makes aquamarine submit
+    -- ATOMIC_ALLOW_MODESET | PAGE_FLIP_ASYNC, which amdgpu rejects with EINVAL. The failed
+    -- commit never consumes the output state, so it retries every frame and pegs the
+    -- compositor (~50% CPU, laggy cursor). Flip back to true once the aquamarine fix
+    -- (0001-drm-no-async-on-modeset.patch) is installed.
     allow_tearing = true,
     layout = "scrolling",
   },
@@ -123,6 +128,8 @@ hl.config({
     disable_hyprland_logo = false,
     middle_click_paste = false,
     vrr = 1,
+    -- a restarted qs may take over a lock whose client died (see popups/LockScreen.qml)
+    allow_session_lock_restore = true,
   },
 
   render = {
@@ -147,7 +154,7 @@ hl.config({
   },
 
   cursor = {
-      no_hardware_cursors = 0,
+      no_hardware_cursors = 2,
   },
 })
 
@@ -181,6 +188,10 @@ hl.animation({ leaf = "workspacesOut", enabled = true, speed = 5, bezier = "ease
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
 
 hl.on("hyprland.start", function()
+  -- Apps launched via uwsm-app/systemd-run inherit the systemd user env, not
+  -- Hyprland's. Without XDG_SESSION_TYPE there, Discord falls back to X11-only
+  -- screenshare instead of the xdg-desktop-portal picker.
+  hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XDG_MENU_PREFIX QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME MOZ_ENABLE_WAYLAND GTK_IM_MODULE QT_IM_MODULE XMODIFIERS SDL_IM_MODULE XCURSOR_THEME XCURSOR_SIZE HYPRLAND_INSTANCE_SIGNATURE && systemctl --user try-restart vicinae.service wayland-wm-app-daemon.service'")
   hl.exec_cmd("fcitx5 -d --replace")
   hl.exec_cmd("xrandr --output DP-2 --primary")
   hl.exec_cmd("hyprpaper")
@@ -190,7 +201,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("systemctl --user start hyprpolkitagent")
   hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
   hl.exec_cmd([[gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"]])
-  hl.exec_cmd([[gsettings set org.gnome.desktop.interface gtk-theme "adw-gtk3-dark"]])
   hl.exec_cmd("qs")
 end)
 
@@ -212,7 +222,7 @@ bind_exec(main_mod .. " + SHIFT + G", home .. "/.local/bin/osu-gamma")
 
 bind_exec(main_mod .. " + RETURN", terminal)
 hl.bind(main_mod .. " + SHIFT + Q", hl.dsp.window.close())
-bind_exec(main_mod .. " + M", [[sh -c 'zenity --question --title "Exit Hyprland" --text "You pressed the exit shortcut. Do you really want to exit Hyprland? This will end your Wayland session." --ok-label "Yes, exit Hyprland" && hyprshutdown']])
+bind_exec(main_mod .. " + M", "qs ipc call shell togglePower")
 bind_exec(main_mod .. " + E", file_manager)
 bind_exec(main_mod .. " + B", browser)
 hl.bind(main_mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
@@ -270,7 +280,7 @@ end)
 hl.bind("XF86AudioPlay", hl.dsp.send_shortcut({ mods = "CTRL SHIFT", key = "M", window = "class:^(discord)$" }))
 hl.bind("XF86AudioPause", hl.dsp.send_shortcut({ mods = "CTRL SHIFT", key = "M", window = "class:^(discord)$" }))
 
-hl.bind("Alt + SHIFT + Return", hl.dsp.global("afogados:overlay_chat"))
+-- GLOBAL SHORTCUTS
 hl.bind("CTRL + ALT + R", hl.dsp.global("com.a2tools.dps-meter:reset"))
 hl.bind("CTRL + ALT + Up", hl.dsp.global("com.a2tools.dps-meter:toggle"))
 hl.bind("CTRL + ALT + L", hl.dsp.global("com.a2tools.dps-meter:lock"))
@@ -479,7 +489,7 @@ hl.layer_rule({
 -- popups animate their own card in QML; compositor animation would double it
 hl.layer_rule({
   name = "quickshell-popups",
-  match = { namespace = "^quickshell-(volume|network|notifications|sysmon|calendar|weather|player|toasts|share)$" },
+  match = { namespace = "^quickshell-(volume|network|notifications|sysmon|calendar|weather|player|toasts|share|power|quickshare)$" },
   no_anim = true,
   blur = true,
   blur_popups = true,

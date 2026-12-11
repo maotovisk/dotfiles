@@ -20,6 +20,8 @@ Item {
     signal invoke(var action)
 
     readonly property string iconSource: Notifs.iconFor(notif.appIcon, notif.image)
+    // toast snapshots carry it; live notifications read the hint
+    readonly property string preview: notif.preview !== undefined ? notif.preview : Notifs.previewOf(notif)
 
     implicitHeight: Math.max(36, body.implicitHeight)
     HoverHandler { id: hover }
@@ -153,6 +155,35 @@ Item {
             color: Theme.soft
             lineHeight: 1.15
             onLinkActivated: link => Qt.openUrlExternally(link)
+        }
+
+        // big preview (x-qs-preview). Fixed height so the card doesn't jump
+        // when the image finishes decoding; cropped to fill. Gone if the file
+        // can't be decoded (moved, deleted, unsupported).
+        Item {
+            visible: root.preview !== "" && previewImg.status !== Image.Error
+            width: parent.width
+            height: visible ? 156 : 0
+
+            ClippingRectangle {
+                anchors.fill: parent
+                anchors.topMargin: 6
+                radius: 9
+                color: Theme.well
+
+                Image {
+                    id: previewImg
+                    anchors.fill: parent
+                    source: root.preview
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 640
+                    asynchronous: true
+                    autoTransform: true          // phone photos rotate via EXIF
+                    cache: false
+                    opacity: status === Image.Ready ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.med } }
+                }
+            }
         }
 
         Flow {

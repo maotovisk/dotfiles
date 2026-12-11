@@ -157,6 +157,17 @@ Popup {
                             scale: 0.96 + 0.04 * shown
                             transform: Translate { y: (1 - card.shown) * -6 }
 
+                            // click = the notification's default action, like a toast
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !!slot.modelData && slot.modelData.actions.some(a => a.identifier === "default")
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Notifs.activate(slot.modelData)
+                                    Ui.close("notifs")
+                                }
+                            }
+
                             NotificationCard {
                                 id: content
                                 x: 12

@@ -64,3 +64,6 @@ fish_add_path "/home/maoto/.npm-global/bin"
 
 # Added by Antigravity CLI installer
 set -gx PATH "/home/maoto/.local/bin" $PATH
+
+# Laravel CLI (official, laravel.com/install.sh): always first on PATH
+fish_add_path -gm $HOME/.laravel/bin

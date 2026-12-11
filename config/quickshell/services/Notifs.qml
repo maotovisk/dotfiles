@@ -43,6 +43,7 @@ Singleton {
                 appName: n.appName,
                 appIcon: n.appIcon,
                 image: n.image,
+                preview: root.previewOf(n),
                 summary: n.summary,
                 body: n.body,
                 critical: n.urgency === NotificationUrgency.Critical,
@@ -83,6 +84,21 @@ Singleton {
             return ""
         const m = Math.floor((now - t) / 60000)
         return m < 1 ? "agora" : m < 60 ? m + " min" : Math.floor(m / 60) + " h"
+    }
+
+    // big inline image under the text: our own x-qs-preview hint (absolute
+    // path, set by QuickShare for received photos/videos)
+    function previewOf(n) {
+        const p = n && n.hints ? n.hints["x-qs-preview"] : ""
+        return p ? "file://" + p : ""
+    }
+
+    // run the notification's "default" action (what a click means); false if it has none
+    function activate(n) {
+        const def = n && n.actions ? n.actions.find(a => a.identifier === "default") : null
+        if (def)
+            def.invoke()
+        return !!def
     }
 
     function iconFor(appIcon, image) {

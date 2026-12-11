@@ -40,7 +40,7 @@ Singleton {
     readonly property string activeKey: {
         const t = Hyprland.activeToplevel
         const c = t ? windowClass(t) : ""
-        return c ? keyFor(c) : ""
+        return c ? (keyFor(c) || "") : ""
     }
 
     function windowClass(t) {

@@ -15,7 +15,7 @@ PanelWindow {
     readonly property int room: 10
     readonly property int cardWidth: 360
 
-    readonly property bool cornerTaken: ["volume", "network", "notifs", "sysmon"].includes(Ui.popup)
+    readonly property bool cornerTaken: ["volume", "network", "notifs", "sysmon", "quickshare"].includes(Ui.popup)
 
     visible: Notifs.toasts.length > 0 && !cornerTaken
     color: "transparent"
@@ -143,11 +143,7 @@ PanelWindow {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            const n = slot.entry.n
-                            const def = n ? n.actions.find(a => a.identifier === "default") : null
-                            if (def)
-                                def.invoke()
-                            else
+                            if (!Notifs.activate(slot.entry.n))
                                 Ui.toggle("notifs")
                             slot.leave()
                         }

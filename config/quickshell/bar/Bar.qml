@@ -80,7 +80,7 @@ PanelWindow {
         anchors.right: parent.right
         anchors.rightMargin: Theme.edge
         anchors.verticalCenter: parent.verticalCenter
-        lit: ["volume", "notifs", "network", "sysmon"].includes(Ui.popup)
+        lit: ["volume", "notifs", "network", "sysmon", "quickshare"].includes(Ui.popup)
 
         // a workspace parked on a SHARE-* headless output (qs-share-picker): click brings it back
         Chip {
@@ -143,6 +143,21 @@ PanelWindow {
             iconColor: !Bt.enabled ? Theme.dim : Bt.connected.length > 0 ? Theme.peach : Theme.muted
             highlighted: Ui.popup === "network" && Ui.networkTab === "bluetooth"
             onClicked: m => m.button === Qt.RightButton ? Bt.setEnabled(!Bt.enabled) : Ui.toggleTab("network", "bluetooth")
+        }
+
+        // Quick Share: L opens the card, R picks files to send. Peach while a
+        // request waits or a transfer runs (with its %), dim when hidden.
+        Chip {
+            readonly property var job: QuickShare.running.find(t => t.state === "receiving" || t.state === "sending") ?? null
+            anchors.verticalCenter: parent.verticalCenter
+            icon: QuickShare.icon
+            iconColor: !QuickShare.ready ? Theme.dim
+                : QuickShare.requests.length > 0 || QuickShare.running.length > 0 ? Theme.peach
+                : QuickShare.visibility === "hidden" ? Theme.dim : Theme.muted
+            text: job && job.total ? Math.round(100 * job.done / job.total) + "%" : ""
+            textColor: Theme.peach
+            highlighted: Ui.popup === "quickshare" || QuickShare.requests.length > 0
+            onClicked: m => m.button === Qt.RightButton ? QuickShare.pick(null) : Ui.toggle("quickshare")
         }
 
         Chip {

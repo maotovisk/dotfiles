@@ -229,7 +229,9 @@ PanelWindow {
 
     // ── surface ────────────────────────────────────────────────────────
     anchors { bottom: true; left: true; right: true }
-    implicitHeight: 160
+    // fixed and tall enough for the context menu: resizing the layer surface
+    // on open/close flickers. Input is masked, so the extra space is inert.
+    implicitHeight: 480
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Top
@@ -461,8 +463,12 @@ PanelWindow {
     // ── context menu ───────────────────────────────────────────────────
     property var menuApp: null
     property real menuX: 0
+    // latched copy of menuApp: keeps the menu's contents alive while it fades
+    // out, instead of collapsing to an empty box the moment it closes
+    property var menuShownApp: null
+    onMenuAppChanged: if (menuApp) menuShownApp = menuApp
     readonly property var menuItems: {
-        const a = menuApp
+        const a = menuShownApp
         if (!a)
             return []
         const items = a.windows.slice(0, 8).map(t => ({
@@ -492,12 +498,29 @@ PanelWindow {
         id: menu
         visible: root.menuOpen || opacity > 0
         opacity: root.menuOpen ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: root.menuOpen ? Theme.fast : Theme.med
+                easing.type: root.menuOpen ? Easing.OutCubic : Easing.InOutQuad
+            }
+        }
         width: 240
         height: col.implicitHeight + 12
         x: Math.round(Math.max(Theme.edge, Math.min(root.width - width - Theme.edge, root.menuX - width / 2)))
-        y: Math.round(glass.y - height - 12 + (root.menuOpen ? 0 : 6))
-        Behavior on y { NumberAnimation { duration: Theme.fast; easing.type: Easing.OutCubic } }
+        // pinned to the dock's rest position, so it doesn't ride along when
+        // the dock slides away as the menu closes
+        y: Math.round(root.height - root.bottomGap - root.dockH - height - 12)
+        transformOrigin: Item.Bottom
+        // sub-pixel drift + slight shrink, not a rounded (stepping) y animation
+        property real t: root.menuOpen ? 0 : 1
+        Behavior on t {
+            NumberAnimation {
+                duration: Theme.med
+                easing.type: root.menuOpen ? Easing.OutCubic : Easing.InOutQuad
+            }
+        }
+        scale: 1 - 0.04 * t
+        transform: Translate { y: 6 * menu.t }
 
         Glass {
             anchors.fill: parent
@@ -516,7 +539,7 @@ PanelWindow {
                 width: parent.width
                 height: 24
                 leftPadding: 8
-                text: root.menuApp ? root.menuApp.name : ""
+                text: root.menuShownApp ? root.menuShownApp.name : ""
                 color: Theme.muted
                 font.pixelSize: Theme.fsXs
                 elide: Text.ElideRight
